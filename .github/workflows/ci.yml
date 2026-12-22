@@ -24,7 +24,7 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2 — у действия нет плавающего тега v10
       - name: Зависимости
         run: uv sync --frozen
       - name: Стиль
@@ -47,7 +47,7 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2 — у действия нет плавающего тега v10
       - name: Зависимости
         run: npm ci --no-audit --no-fund
       - name: Проверка типов
