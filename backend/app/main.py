@@ -2,6 +2,7 @@
 
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -48,10 +49,27 @@ def create_app(db_path: Path | None = None, static_dir: Path | None = None) -> F
         parts = []
         for item in err.errors():
             field = ".".join(str(loc) for loc in item["loc"] if loc not in ("body", "query"))
-            parts.append(f"{field}: {item['msg']}" if field else item["msg"])
+            message = item["msg"].removeprefix("Value error, ")
+            parts.append(f"{field}: {message}" if field else message)
         return JSONResponse(
             status_code=422, content={"detail": "Некорректные данные — " + "; ".join(parts)}
         )
+
+    @app.middleware("http")
+    async def block_cross_site_writes(request: Request, call_next):
+        """Демо открыто без входа, но менять данные можно только с его же страницы:
+        чужой сайт не сможет сбросить базу или добавить операции руками посетителя."""
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            fetch_site = request.headers.get("sec-fetch-site")
+            origin = request.headers.get("origin")
+            cross_site = fetch_site not in (None, "same-origin", "none") or (
+                origin is not None and urlsplit(origin).netloc != request.headers.get("host")
+            )
+            if cross_site:
+                return JSONResponse(
+                    status_code=403, content={"detail": "Запрос с другого сайта отклонён"}
+                )
+        return await call_next(request)
 
     app.include_router(router)
 

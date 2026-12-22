@@ -294,3 +294,64 @@ def test_unknown_api_path_is_json_404_not_index(client):
 
     assert response.status_code == 404
     assert "приложение" not in response.text
+
+
+# ---------- Защита открытого демо ----------
+
+
+def test_huge_operation_total_is_rejected(client):
+    # Без предела сумма по операциям переполнила бы 64-битное целое в SUM,
+    # и отчёты перестали бы открываться.
+    response = client.post(
+        "/api/purchases",
+        json={
+            "date": "2026-12-08",
+            "product_id": 1,
+            "quantity": 1_000_000,
+            "unit_cost": 100_000_000_00,
+        },
+    )
+
+    assert response.status_code == 422
+    assert "1 млрд" in response.json()["detail"]
+
+
+def test_products_count_towards_the_limit(client, monkeypatch):
+    # Иначе цикл «поступление с новым товаром → удаление» раздувал бы каталог без предела.
+    monkeypatch.setattr(config, "MAX_OPERATIONS", 9)  # в базе 3 партии, 3 продажи, 2 товара
+    new_product = {
+        "date": "2026-12-08",
+        "new_product_name": "Товар В",
+        "quantity": 1,
+        "unit_cost": 100,
+    }
+    lot_id = client.post("/api/purchases", json=new_product).json()["id"]
+    client.delete(f"/api/purchases/{lot_id}")
+
+    response = client.post("/api/purchases", json={**new_product, "new_product_name": "Товар Г"})
+
+    assert response.status_code == 422
+
+
+def test_sync_runs_are_limited(client, monkeypatch):
+    monkeypatch.setattr(config, "MAX_SYNC_RUNS", 2)  # два запуска сделало наполнение
+
+    response = client.post("/api/sync/wb")
+
+    assert response.status_code == 422
+    assert "Сбросьте" in response.json()["detail"]
+
+
+def test_cross_site_write_is_blocked(client):
+    blocked = client.post("/api/admin/reset", headers={"Sec-Fetch-Site": "cross-site"})
+    foreign = client.post("/api/admin/reset", headers={"Origin": "https://evil.example"})
+    same_origin = client.post(
+        "/api/admin/reset",
+        headers={"Sec-Fetch-Site": "same-origin", "Origin": "http://testserver"},
+    )
+
+    assert (blocked.status_code, foreign.status_code, same_origin.status_code) == (403, 403, 200)
+
+
+def test_cross_site_read_is_allowed(client):
+    assert client.get("/api/health", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 200

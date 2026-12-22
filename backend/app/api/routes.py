@@ -54,6 +54,7 @@ def _check_capacity(conn: sqlite3.Connection) -> None:
         SELECT (SELECT COUNT(*) FROM purchase_lots)
              + (SELECT COUNT(*) FROM sales)
              + (SELECT COUNT(*) FROM returns)
+             + (SELECT COUNT(*) FROM products)
         """
     ).fetchone()[0]
     if count >= config.MAX_OPERATIONS:
@@ -232,6 +233,11 @@ def delete_return(return_id: int, conn: Conn) -> Response:
 
 @router.post("/sync/{source}")
 def run_sync(source: str, conn: Conn, scenario: str = BASE_SCENARIO) -> dict:
+    if conn.execute("SELECT COUNT(*) FROM sync_runs").fetchone()[0] >= config.MAX_SYNC_RUNS:
+        raise OperationError(
+            f"В демо-версии не больше {config.MAX_SYNC_RUNS} запусков синхронизации. "
+            "Сбросьте демо-данные."
+        )
     return sync.run_sync(conn, source, scenario=scenario)
 
 
