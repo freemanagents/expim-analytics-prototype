@@ -1,0 +1,101 @@
+name: CI
+
+# Проверки на каждое изменение: стиль и тесты бизнес-логики, сборка интерфейса,
+# сквозной сценарий в браузере и сборка образа с проверкой, что он отвечает эталонными цифрами.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Бэкенд — стиль и тесты
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - name: Зависимости
+        run: uv sync --frozen
+      - name: Стиль
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Тесты бизнес-логики и API
+        run: uv run pytest -q
+
+  frontend:
+    name: Интерфейс — типы, сборка, браузерный сценарий
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: astral-sh/setup-uv@v10
+      - name: Зависимости
+        run: npm ci --no-audit --no-fund
+      - name: Проверка типов
+        run: npm run typecheck
+      - name: Сборка
+        run: npm run build
+      - name: Зависимости бэкенда для сквозных тестов
+        run: uv sync --frozen
+        working-directory: backend
+      - name: Браузер
+        run: npx playwright install --with-deps chromium
+      - name: Сквозные тесты (1440×900 и 375×812)
+        run: npx playwright test
+      - name: Отчёт при падении
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+          retention-days: 7
+
+  image:
+    name: Образ — сборка и проверка показателей
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Сборка образа
+        run: docker build -t expim-analytics:ci .
+      - name: Контейнер отвечает эталонными цифрами
+        run: |
+          docker run -d --name app -p 127.0.0.1:8080:8000 expim-analytics:ci
+          for attempt in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8080/api/health && break
+            sleep 1
+          done
+          # Данные задания: выручка 6 900 ₽, себестоимость 4 000 ₽, расходы 1 290 ₽, прибыль 1 610 ₽ (в копейках).
+          curl -fsS http://127.0.0.1:8080/api/dashboard | python3 -c '
+          import json, sys
+          total = json.load(sys.stdin)["total"]
+          expected = {"revenue": 690000, "cogs": 400000, "expenses": 129000, "profit": 161000}
+          actual = {key: total[key] for key in expected}
+          assert actual == expected, actual
+          print("Показатели совпали с эталоном:", actual)
+          '
+          # Интерфейс отдаётся тем же контейнером.
+          curl -fsS http://127.0.0.1:8080/ | grep -q "<div id=\"root\">"
+      - name: Журнал контейнера при падении
+        if: failure()
+        run: docker logs app
