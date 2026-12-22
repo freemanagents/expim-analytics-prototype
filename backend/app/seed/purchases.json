@@ -1,0 +1,8 @@
+{
+  "_comment": "Поступления из ТЗ. Цена за единицу — в рублях. После правки нажмите «Сбросить демо-данные».",
+  "purchases": [
+    { "date": "2026-12-01", "sku": "SKU-A", "quantity": 1, "unit_cost_rub": 800 },
+    { "date": "2026-12-03", "sku": "SKU-A", "quantity": 3, "unit_cost_rub": 1000 },
+    { "date": "2026-12-04", "sku": "SKU-B", "quantity": 5, "unit_cost_rub": 600 }
+  ]
+}

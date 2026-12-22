@@ -1,0 +1,17 @@
+# Локальный запуск: docker compose up --build → http://localhost:8080
+services:
+  app:
+    build: .
+    image: expim-analytics:local
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8000"
+    volumes:
+      - app-data:/data
+      # Исходные данные подключены с диска: поправьте JSON и нажмите «Сбросить демо-данные»
+      # на вкладке «Интеграции» — пересборка образа не нужна.
+      - ./backend/app/seed:/app/app/seed:ro
+      - ./backend/app/integrations/mock_data:/app/app/integrations/mock_data:ro
+    restart: unless-stopped
+
+volumes:
+  app-data:

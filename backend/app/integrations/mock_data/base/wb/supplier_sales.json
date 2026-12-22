@@ -1,0 +1,19 @@
+[
+  {
+    "date": "2026-12-06T14:20:11",
+    "lastChangeDate": "2026-12-06T14:31:02",
+    "warehouseName": "Коледино",
+    "supplierArticle": "SKU-A",
+    "nmId": 240000001,
+    "barcode": "2040000000011",
+    "totalPrice": 2000,
+    "discountPercent": 25,
+    "spp": 10,
+    "priceWithDisc": 1500,
+    "finishedPrice": 1350,
+    "forPay": 1200,
+    "saleID": "S9900000001",
+    "gNumber": "93000000000000000001",
+    "srid": "wb-srid-0612-a-0001"
+  }
+]

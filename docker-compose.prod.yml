@@ -1,0 +1,21 @@
+# Сервер: образ собирается на машине разработчика и загружается через docker load
+# (scripts/deploy.sh), на сервере сборки нет. Порт жёстко привязан к localhost —
+# наружу приложение смотрит только через Caddy.
+services:
+  app:
+    image: expim-analytics:prod
+    ports:
+      - "127.0.0.1:3040:8000"
+    volumes:
+      - app-data:/data
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.5
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+volumes:
+  app-data:

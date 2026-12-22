@@ -1,0 +1,22 @@
+{
+  "posting_accruals": [
+    {
+      "posting_number": "40512001-0101-1",
+      "accruals": [
+        { "accrual_date": "2026-12-05", "type_id": 101, "sku": 1570000001, "quantity": 2, "seller_price": "1500", "accrued": { "amount": "3000.00", "currency": "RUB" } },
+        { "accrual_date": "2026-12-05", "type_id": 201, "sku": 1570000001, "quantity": 2, "seller_price": "1500", "accrued": { "amount": "-300.00", "currency": "RUB" } },
+        { "accrual_date": "2026-12-05", "type_id": 301, "sku": 1570000001, "quantity": 2, "seller_price": "1500", "accrued": { "amount": "-100.00", "currency": "RUB" } },
+        { "accrual_date": "2026-12-05", "type_id": 401, "sku": 1570000001, "quantity": 2, "seller_price": "1500", "accrued": { "amount": "-150.00", "currency": "RUB" } }
+      ]
+    },
+    {
+      "posting_number": "40712002-0044-1",
+      "accruals": [
+        { "accrual_date": "2026-12-07", "type_id": 101, "sku": 1570000002, "quantity": 2, "seller_price": "1200", "accrued": { "amount": "2400.00", "currency": "RUB" } },
+        { "accrual_date": "2026-12-07", "type_id": 201, "sku": 1570000002, "quantity": 2, "seller_price": "1200", "accrued": { "amount": "-240.00", "currency": "RUB" } },
+        { "accrual_date": "2026-12-07", "type_id": 301, "sku": 1570000002, "quantity": 2, "seller_price": "1200", "accrued": { "amount": "-120.00", "currency": "RUB" } },
+        { "accrual_date": "2026-12-07", "type_id": 401, "sku": 1570000002, "quantity": 2, "seller_price": "1200", "accrued": { "amount": "-80.00", "currency": "RUB" } }
+      ]
+    }
+  ]
+}
