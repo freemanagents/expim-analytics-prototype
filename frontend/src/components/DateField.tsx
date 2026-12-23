@@ -39,6 +39,11 @@ export function DateField({ value, onChange, placeholder, allowClear = true, id,
       allowClear={allowClear}
       aria-label={rest["aria-label"] ?? placeholder}
       onChange={(date) => onChange?.(date ? date.format("YYYY-MM-DD") : undefined)}
+      // Enter подтверждает дату, набранную с клавиатуры, но не отправляет форму:
+      // иначе операция сохранится раньше, чем заполнены остальные поля.
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.preventDefault();
+      }}
     />
   );
 }

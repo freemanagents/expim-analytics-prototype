@@ -23,18 +23,25 @@ async function shot(page: Page, name: string, fullPage = false) {
   await page.screenshot({ path: `e2e/screenshots/${project}-${name}.png`, fullPage });
 }
 
-/** Дата продажи в форме. Подсказка об остатке подтверждает, что форма приняла именно эту дату. */
-async function setSaleDate(form: Locator, isMobile: boolean) {
-  const field = form.getByLabel("Дата продажи");
+/** Ввод даты в поле формы; iso — ГГГГ-ММ-ДД. */
+async function setDate(form: Locator, label: string, isMobile: boolean, iso: string) {
+  const field = form.getByLabel(label);
   if (isMobile) {
-    await field.fill("2026-12-08");
+    await field.fill(iso);
   } else {
     // Как человек: открыть календарь, заменить дату с клавиатуры, подтвердить.
+    const [year, month, day] = iso.split("-");
     await field.click();
     await field.press("ControlOrMeta+a");
-    await field.pressSequentially("08.12.2026");
+    await field.pressSequentially(`${day}.${month}.${year}`);
     await field.press("Enter");
+    await expect(field).toHaveValue(`${day}.${month}.${year}`);
   }
+}
+
+/** Дата продажи в форме. Подсказка об остатке подтверждает, что форма приняла именно эту дату. */
+async function setSaleDate(form: Locator, isMobile: boolean) {
+  await setDate(form, "Дата продажи", isMobile, "2026-12-08");
   await expect(form.getByText(/На складе на 08\.12\.2026: 3\sшт/)).toBeVisible();
 }
 
@@ -140,6 +147,47 @@ test("новая продажа сразу меняет показатели, с
   await expect(page.getByText("Данные сброшены к исходным")).toBeVisible();
   await page.goto("/");
   await expect(kpi(page, "profit")).toContainText(/1\s610\s₽/);
+});
+
+test("поступление задним числом переоценивает более поздние продажи", async ({ page, isMobile }) => {
+  await page.goto("/operations");
+  await page.getByRole("button", { name: /Поступление$/ }).click();
+  const form = page.getByRole("dialog");
+
+  await choose(page, form, "Товар", "Товар А");
+  await setDate(form, "Дата поступления", isMobile, "2026-11-30");
+  await form.getByLabel("Цена закупки за штуку").fill("500");
+  await form.getByRole("button", { name: "Добавить поступление" }).click();
+  await expect(page.getByText("Поступление добавлено, показатели пересчитаны")).toBeVisible();
+
+  // Партия по 500 ₽ встала первой в очереди FIFO: продажа 05.12 стоит 1 300 ₽ вместо 1 800 ₽.
+  await page.goto("/");
+  await expect(kpi(page, "revenue")).toContainText(/6\s900\s₽/);
+  await expect(kpi(page, "cogs")).toContainText(/3\s500\s₽/);
+  await expect(kpi(page, "profit")).toContainText(/2\s110\s₽/);
+  await expect(kpi(page, "profit")).toContainText(/30,58\s%/);
+  await expect(kpi(page, "stock")).toContainText(/3\s800\s₽/);
+});
+
+test("возврат оформляется из карточки продажи и уменьшает выручку и себестоимость", async ({ page, isMobile }) => {
+  await page.goto("/");
+  await kpi(page, "revenue").click();
+  await page.getByRole("dialog").getByRole("button", { name: /Продажа · Товар А · Ozon/ }).click();
+  await page.getByRole("button", { name: "Оформить возврат" }).click();
+  const form = page.getByRole("dialog").filter({ hasText: "Дата возврата" });
+
+  await setDate(form, "Дата возврата", isMobile, "2026-12-08");
+  await shot(page, "return-form");
+  await form.getByRole("button", { name: "Оформить возврат" }).click();
+  await expect(page.getByText("Возврат оформлен, показатели пересчитаны")).toBeVisible();
+
+  await page.goto("/");
+  await expect(kpi(page, "revenue")).toContainText(/5\s400\s₽/);
+  await expect(kpi(page, "cogs")).toContainText(/3\s000\s₽/);
+  await expect(kpi(page, "profit")).toContainText(/1\s110\s₽/);
+  await expect(kpi(page, "profit")).toContainText(/20,56\s%/);
+  // Вернувшаяся единица снова на складе: 2 шт товара А по 1 000 ₽ и 3 шт товара Б по 600 ₽.
+  await expect(kpi(page, "stock")).toContainText(/3\s800\s₽/);
 });
 
 test("продажа сверх остатка отклоняется с понятным объяснением", async ({ page, isMobile }) => {
