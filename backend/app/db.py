@@ -50,14 +50,23 @@ def write_tx(conn: sqlite3.Connection) -> Iterator[None]:
 
 
 def _stored_version(path: Path) -> int | None:
+    """Версия схемы в файле базы; None — файла нет или в нём нет нашей схемы.
+
+    Ошибки чтения (файл занят, повреждён, сбой диска) не перехватываются: по ним нельзя
+    судить о версии, а значит, нельзя и удалять файл. Приложение не запустится, данные
+    останутся на месте.
+    """
     if not path.exists():
         return None
     conn = sqlite3.connect(path)
     try:
+        has_meta = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_meta'"
+        ).fetchone()
+        if has_meta is None:
+            return None
         row = conn.execute("SELECT version FROM schema_meta").fetchone()
         return row[0] if row else None
-    except sqlite3.DatabaseError:
-        return None
     finally:
         conn.close()
 

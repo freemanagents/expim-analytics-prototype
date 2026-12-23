@@ -355,3 +355,13 @@ def test_cross_site_write_is_blocked(client):
 
 def test_cross_site_read_is_allowed(client):
     assert client.get("/api/health", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 200
+
+
+def test_head_request_for_a_page_is_answered(client):
+    assert client.head("/").status_code == 200
+    assert client.head("/operations").status_code == 200
+
+
+def test_path_with_null_byte_is_not_a_server_error(client):
+    assert client.get("/%00").status_code == 404
+    assert client.get("/assets/a%00b.js").status_code == 404

@@ -73,7 +73,7 @@ def create_app(db_path: Path | None = None, static_dir: Path | None = None) -> F
 
     app.include_router(router)
 
-    @app.get("/{path:path}", include_in_schema=False)
+    @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     async def frontend(path: str) -> FileResponse:
         """Статика интерфейса; любой другой путь вне /api — index.html (маршруты SPA)."""
         if path == "api" or path.startswith("api/"):
@@ -81,7 +81,11 @@ def create_app(db_path: Path | None = None, static_dir: Path | None = None) -> F
         index = static_dir / "index.html"
         if not index.is_file():
             raise HTTPException(status_code=404, detail="Интерфейс не собран")
-        candidate = (static_dir / path).resolve()
+        try:
+            candidate = (static_dir / path).resolve()
+        except ValueError:
+            # Нулевой байт в пути: такого файла быть не может.
+            raise HTTPException(status_code=404, detail="Файл не найден") from None
         if path and candidate.is_file() and candidate.is_relative_to(static_dir.resolve()):
             # Имена файлов сборки содержат хеш содержимого — их можно кешировать надолго.
             cache = "public, max-age=31536000, immutable" if path.startswith("assets/") else None

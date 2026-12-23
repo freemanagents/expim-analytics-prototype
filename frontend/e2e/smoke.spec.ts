@@ -104,6 +104,15 @@ test("фильтр периода пересчитывает показател�
   await expect(kpi(page, "profit")).toContainText(/1\s610\s₽/);
 });
 
+test("невозможная дата в адресе не ломает экран", async ({ page }) => {
+  // Ссылку могли поправить руками или обрезать: такой границы периода просто нет.
+  await page.goto("/?from=2026-13-45&to=1999-01-01");
+  await expect(kpi(page, "profit")).toContainText(/1\s610\s₽/);
+
+  await page.goto("/?from=2026-02-30");
+  await expect(kpi(page, "profit")).toContainText(/1\s610\s₽/);
+});
+
 test("новая продажа сразу меняет показатели, сброс возвращает исходные", async ({ page, isMobile }) => {
   await page.goto("/operations");
   await shot(page, "operations", true);

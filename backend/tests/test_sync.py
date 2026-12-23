@@ -247,6 +247,32 @@ def test_ozon_return_is_linked_to_its_posting(seeded):
     assert detail["returned_quantity"] == 1
 
 
+def test_return_moved_to_another_sale_recalculates_both_products(seeded):
+    def ozon_return(posting_number, sku):
+        def add_return(responses):
+            responses[OZON_RETURNS]["returns"].append(
+                {
+                    "id": 1000015552,
+                    "posting_number": posting_number,
+                    "type": "PartialReturn",
+                    "product": {"sku": sku, "offer_id": "SKU", "quantity": 1},
+                    "logistic": {"return_date": "2026-12-08T06:15:48.998Z"},
+                }
+            )
+
+        return changed("ozon", add_return)
+
+    run_sync(seeded, "ozon", transport=ozon_return(OZON_A, 1570000001))
+
+    # Площадка исправила возврат: он относится к продаже товара Б, а не А.
+    run = run_sync(seeded, "ozon", transport=ozon_return(OZON_B, 1570000002))
+
+    assert (run["updated"], run["failed"]) == (1, 0)
+    assert totals(seeded) == (5700, 3400, 1290, 1010, 17.72)
+    stock = {p["product_id"]: p["value"] for p in reports.stock(seeded)["products"]}
+    assert stock == {A: 1000 * RUB, B: 2400 * RUB}
+
+
 def test_sale_deleted_by_hand_comes_back_with_its_expenses(seeded):
     sale_id = seeded.execute("SELECT id FROM sales WHERE source = 'wb'").fetchone()["id"]
     operations.delete_sale(seeded, sale_id)

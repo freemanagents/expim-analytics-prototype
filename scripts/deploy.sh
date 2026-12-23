@@ -21,14 +21,14 @@ OLD_ID="$(ssh "$HOST" "docker image inspect -f '{{.Id}}' $IMAGE 2>/dev/null || t
 docker save "$IMAGE" | gzip | ssh "$HOST" "gunzip | docker load"
 
 echo "→ Перезапуск контейнера"
-ssh "$HOST" "mkdir -p $REMOTE_DIR"
+ssh "$HOST" "mkdir -p '$REMOTE_DIR'"
 scp -q docker-compose.prod.yml "$HOST:$REMOTE_DIR/docker-compose.yml"
-ssh "$HOST" "cd $REMOTE_DIR && docker compose up -d"
+ssh "$HOST" "cd '$REMOTE_DIR' && docker compose up -d"
 
 # Убираем только свой прежний образ; общую очистку Docker на сервере не запускаем.
 NEW_ID="$(ssh "$HOST" "docker image inspect -f '{{.Id}}' $IMAGE")"
 if [ -n "$OLD_ID" ] && [ "$OLD_ID" != "$NEW_ID" ]; then
-  ssh "$HOST" "docker image rm $OLD_ID >/dev/null 2>&1 || true"
+  ssh "$HOST" "docker image rm '$OLD_ID' >/dev/null 2>&1 || true"
 fi
 
 echo "→ Проверка"

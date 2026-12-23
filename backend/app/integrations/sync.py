@@ -282,6 +282,7 @@ def _apply_return(conn: sqlite3.Connection, source: str, record: ReturnRecord) -
     existing = conn.execute(
         "SELECT * FROM returns WHERE source = ? AND external_id = ?", (source, record.external_id)
     ).fetchone()
+    affected = {sale["product_id"]}
 
     if existing is None:
         conn.execute(
@@ -302,8 +303,13 @@ def _apply_return(conn: sqlite3.Connection, source: str, record: ReturnRecord) -
             """,
             {**new, "id": existing["id"]},
         )
+        # Возврат мог перейти к продаже другого товара — тогда пересчитываются оба.
+        previous_sale = conn.execute(
+            "SELECT product_id FROM sales WHERE id = ?", (existing["sale_id"],)
+        ).fetchone()
+        affected.add(previous_sale["product_id"])
         outcome = "updated"
-    _recalc(conn, {sale["product_id"]})
+    _recalc(conn, affected)
     return outcome
 
 

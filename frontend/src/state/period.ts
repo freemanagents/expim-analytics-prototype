@@ -5,9 +5,17 @@ import { useSearchParams } from "react-router-dom";
 // а при переходе между разделами фильтр не сбрасывается.
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+// Те же границы, что проверяет API.
+const MIN_DATE = "2000-01-01";
+const MAX_DATE = "2100-12-31";
 
+/** Дата из адреса. Адрес могли поправить руками: всё, что не является настоящей датой, отбрасывается. */
 function readDate(value: string | null): string | undefined {
-  return value && ISO_DATE.test(value) ? value : undefined;
+  if (!value || !ISO_DATE.test(value) || value < MIN_DATE || value > MAX_DATE) return undefined;
+  // Несуществующий день (30 февраля) либо не разбирается, либо переезжает на следующий месяц.
+  const parsed = new Date(`${value}T00:00:00Z`);
+  const real = !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  return real ? value : undefined;
 }
 
 export interface Period {
